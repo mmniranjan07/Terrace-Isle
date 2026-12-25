@@ -1,0 +1,6 @@
+{
+  "name": "Terrace Isle",
+  "description": "A serene 2.5D isometric low-poly island builder built with Three.js, featuring warm pastel tones, soft shadows, animated teal water, and a crisp 10x10 grid diorama.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
