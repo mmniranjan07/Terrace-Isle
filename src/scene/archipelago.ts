@@ -318,6 +318,14 @@ export function setExpandedCells(expansions?: Record<string, IslandId>): void {
   }
 }
 
+export function getExpandedCellsSnapshot(): Record<string, IslandId> {
+  const out: Record<string, IslandId> = {};
+  for (const [key, islandId] of expandedCells.entries()) {
+    out[key] = islandId;
+  }
+  return out;
+}
+
 export function applyArchipelagoSeed(seed: number): void {
   activeSeed = Math.floor(Math.abs(seed)) || 42077;
   expandedCells.clear();

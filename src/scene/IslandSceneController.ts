@@ -619,9 +619,10 @@ export class IslandSceneController {
     // so each player's unique scattered layout stays aligned across reloads.
     const saved = loadModeSave(this.mode);
     if (saved) {
+      this.archipelagoSeed = saved.progress.archipelagoSeed;
+      applyArchipelagoSeed(this.archipelagoSeed);
       this.state = saved.state;
       setExpandedCells(this.state.expansions);
-      this.archipelagoSeed = saved.progress.archipelagoSeed;
       this.discovered = new Set<IslandId>(['main', ...saved.progress.discovered]);
       this.claimedChests = new Set<string>(saved.progress.claimedChests);
       this.unlockedItems = new Set<UnlockableId>(saved.progress.unlockedItems);
@@ -907,6 +908,16 @@ export class IslandSceneController {
     return { credits, wood, stone, freeUsed };
   }
 
+  private canApplyEconomyDiff(prevState: IslandState, nextState: IslandState): boolean {
+    if (this.mode === 'creative') return true;
+    const prev = this.tallyStateEconomy(prevState);
+    const next = this.tallyStateEconomy(nextState);
+    if (this.credits + (prev.credits - next.credits) < 0) return false;
+    if (this.wood + (prev.wood - next.wood) < 0) return false;
+    if (this.stone + (prev.stone - next.stone) < 0) return false;
+    return true;
+  }
+
   private applyEconomyDiff(prevState: IslandState, nextState: IslandState): void {
     if (this.mode === 'creative') return;
     const prev = this.tallyStateEconomy(prevState);
@@ -975,7 +986,9 @@ export class IslandSceneController {
   }
 
   public loadSaveSlot(slot: SaveSlotIndex): void {
-    this.persist();
+    if (slot !== this.saveSlot) {
+      this.persist();
+    }
     this.saveSlot = slot;
     this.applySavedSlot(this.mode, slot, false);
   }
@@ -1003,8 +1016,11 @@ export class IslandSceneController {
     slot: SaveSlotIndex,
     jsonText: string,
   ): { ok: true } | { ok: false; error: string } {
-    const res = parseAndValidateImportedSave(jsonText);
+    const res = parseAndValidateImportedSave(jsonText, this.mode);
     if (!res.ok) return res;
+    if (slot !== this.saveSlot) {
+      this.persist();
+    }
     this.saveSlot = slot;
     saveModeState(this.mode, res.save.state, res.save.progress, slot);
     this.applySavedSlot(this.mode, slot, false);
@@ -1767,6 +1783,7 @@ export class IslandSceneController {
 
     const def = createDefaultProgress(newSeed);
     this.state = createEmptyState();
+    setExpandedCells(undefined);
     this.discovered = new Set<IslandId>(def.discovered);
     this.claimedChests = new Set<string>(def.claimedChests);
     this.unlockedItems = new Set<UnlockableId>(def.unlockedItems);
@@ -2045,6 +2062,17 @@ export class IslandSceneController {
   }
 
   public undo(): void {
+    if (this.showcasePreset !== null || this.sailMode) return;
+    const candidate = this.history.peekUndo();
+    if (!candidate) return;
+    if (!this.canApplyEconomyDiff(this.state, candidate)) {
+      this.audio.playSoftTick(false);
+      this.onToast?.({
+        kind: 'insufficientResources',
+        itemName: 'Undo',
+      });
+      return;
+    }
     const prev = this.history.undo(this.state);
     if (!prev) return;
     this.applyEconomyDiff(this.state, prev);
@@ -2060,6 +2088,17 @@ export class IslandSceneController {
   }
 
   public redo(): void {
+    if (this.showcasePreset !== null || this.sailMode) return;
+    const candidate = this.history.peekRedo();
+    if (!candidate) return;
+    if (!this.canApplyEconomyDiff(this.state, candidate)) {
+      this.audio.playSoftTick(false);
+      this.onToast?.({
+        kind: 'insufficientResources',
+        itemName: 'Redo',
+      });
+      return;
+    }
     const next = this.history.redo(this.state);
     if (!next) return;
     this.applyEconomyDiff(this.state, next);
@@ -2078,6 +2117,7 @@ export class IslandSceneController {
   }
 
   public clearIsland(): void {
+    if (this.showcasePreset !== null || this.sailMode) return;
     const hasExpansions =
       (this.state.expansionPatches ?? 0) > 0 ||
       Object.keys(this.state.expansions ?? {}).length > 0;
@@ -2823,6 +2863,7 @@ export class IslandSceneController {
     islandId: IslandId | null;
     reason: string | null;
   } {
+    const isCreative = this.mode === 'creative';
     const bridgeSet = new Set(this.state.bridges);
     const cells: Array<[number, number]> = [];
     const cellSet = new Set<string>();
@@ -2832,6 +2873,7 @@ export class IslandSceneController {
         const r = centerRow + dr;
         if (!isInArchipelagoBounds(c, r)) continue;
         if (isLandCell(c, r)) continue;
+        if (!isCreative && this.shipyard.isBlockedCell(c, r)) continue;
         const k = cellKey(c, r);
         if (bridgeSet.has(k)) continue;
         cells.push([c, r]);
@@ -2844,7 +2886,6 @@ export class IslandSceneController {
     }
 
     // Require orthogonal contact with an island (discovered only in Life Sim)
-    const isCreative = this.mode === 'creative';
     const edgeCounts = new Map<IslandId, number>();
     const dirs: ReadonlyArray<readonly [number, number]> = [
       [1, 0],

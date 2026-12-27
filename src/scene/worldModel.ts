@@ -1,6 +1,8 @@
 import {
   applyArchipelagoSeed,
   createRandomArchipelagoSeed,
+  getArchipelagoSeed,
+  getExpandedCellsSnapshot,
   getIslandAtCell,
   isBaseLandCell,
   isInArchipelagoBounds,
@@ -323,6 +325,18 @@ export class HistoryManager {
     this.redoStack.length = 0;
   }
 
+  public peekUndo(): IslandState | null {
+    return this.undoStack.length > 0
+      ? this.undoStack[this.undoStack.length - 1]
+      : null;
+  }
+
+  public peekRedo(): IslandState | null {
+    return this.redoStack.length > 0
+      ? this.redoStack[this.redoStack.length - 1]
+      : null;
+  }
+
   public undo(currentState: IslandState): IslandState | null {
     const prev = this.undoStack.pop();
     if (!prev) return null;
@@ -428,9 +442,36 @@ export function listSaveSlots(mode: GameMode): SaveSlotSummary[] {
           townLevel: 1,
         };
       }
-      const parsed = JSON.parse(raw) as Partial<SavedPayloadV3>;
+      const parsed = JSON.parse(raw) as Omit<Partial<SavedPayloadV3>, 'version'> & {
+        version?: unknown;
+        state?: unknown;
+      };
+      const isV1 =
+        parsed.version === 1 &&
+        Array.isArray(parsed.state) &&
+        parsed.state.length === GRID.size * GRID.size;
+      const isV2V3 =
+        (parsed.version === 2 || parsed.version === 3) &&
+        Boolean(parsed.cells) &&
+        typeof parsed.cells === 'object';
+      if (!isV1 && !isV2V3) {
+        return {
+          slot,
+          mode,
+          exists: false,
+          savedAt: null,
+          buildingCount: 0,
+          population: 0,
+          credits: 0,
+          townLevel: 1,
+        };
+      }
       let buildingCount = Array.isArray(parsed.bridges) ? parsed.bridges.length : 0;
-      if (parsed.cells && typeof parsed.cells === 'object') {
+      if (isV1 && Array.isArray(parsed.state)) {
+        for (const stack of parsed.state) {
+          if (Array.isArray(stack)) buildingCount += stack.length;
+        }
+      } else if (parsed.cells && typeof parsed.cells === 'object') {
         for (const stack of Object.values(parsed.cells)) {
           if (Array.isArray(stack)) buildingCount += stack.length;
         }
@@ -758,11 +799,24 @@ export function loadModeSave(
 
 export function parseAndValidateImportedSave(
   jsonText: string,
+  expectedMode?: GameMode,
 ): { ok: true; save: ArchipelagoSave } | { ok: false; error: string } {
   try {
     const parsed = JSON.parse(jsonText) as Record<string, unknown>;
     if (!parsed || typeof parsed !== 'object') {
       return { ok: false, error: 'File does not contain a valid Terrace Isle save.' };
+    }
+    if (
+      expectedMode &&
+      (parsed.mode === 'campaign' || parsed.mode === 'creative') &&
+      parsed.mode !== expectedMode
+    ) {
+      const fromLabel = parsed.mode === 'creative' ? 'Creative Build' : 'Island Life Sim';
+      const toLabel = expectedMode === 'creative' ? 'Creative Build' : 'Island Life Sim';
+      return {
+        ok: false,
+        error: `This save is from ${fromLabel} and cannot be imported into ${toLabel}.`,
+      };
     }
     const save = parseArchipelagoPayload(parsed);
     if (!save) {
@@ -777,6 +831,8 @@ export function parseAndValidateImportedSave(
 function parseArchipelagoPayload(
   parsed: Record<string, unknown>,
 ): ArchipelagoSave | null {
+  const prevSeed = getArchipelagoSeed();
+  const prevExpansions = getExpandedCellsSnapshot();
   try {
 
     // Migrate legacy v1 10x10 array save -> fresh scattered archipelago
@@ -833,7 +889,9 @@ function parseArchipelagoPayload(
         expansions[cellKey(col, row)] = rawIsl as IslandId;
       }
     }
+    const expansionCount = Object.keys(expansions).length;
     const expansionPatches =
+      expansionCount > 0 &&
       typeof parsed.expansionPatches === 'number' &&
       Number.isFinite(parsed.expansionPatches) &&
       parsed.expansionPatches > 0
@@ -1029,5 +1087,9 @@ function parseArchipelagoPayload(
     };
   } catch {
     return null;
+  } finally {
+    // Never leave module-global archipelago seed/expansions mutated by speculative parsing or failed imports.
+    applyArchipelagoSeed(prevSeed);
+    setExpandedCells(prevExpansions);
   }
 }
