@@ -1306,7 +1306,7 @@ export default function App() {
                   strokeWidth={2}
                   aria-hidden="true"
                 />
-                <span className="text-[12.5px] leading-none font-semibold tabular-nums">
+                <span className="font-mono text-[12.5px] leading-none font-semibold tabular-nums">
                   {formatCredits(hud.credits)}
                 </span>
               </div>
@@ -1330,11 +1330,11 @@ export default function App() {
                   strokeWidth={2}
                   aria-hidden="true"
                 />
-                <span className="text-[12px] leading-none font-semibold tabular-nums">
+                <span className="font-mono text-[12px] leading-none font-semibold tabular-nums">
                   {formatCredits(hud.wood)}
                 </span>
                 <span
-                  className={`text-[9.5px] leading-none font-medium tabular-nums ${
+                  className={`font-mono text-[9.5px] leading-none font-medium tabular-nums ${
                     rates.overgrownIslands.length > 0
                       ? isNight
                         ? 'text-[#f8c471]'
@@ -1366,11 +1366,11 @@ export default function App() {
                   strokeWidth={2}
                   aria-hidden="true"
                 />
-                <span className="text-[12px] leading-none font-semibold tabular-nums">
+                <span className="font-mono text-[12px] leading-none font-semibold tabular-nums">
                   {formatCredits(hud.stone)}
                 </span>
                 <span
-                  className={`text-[9.5px] leading-none font-medium tabular-nums ${
+                  className={`font-mono text-[9.5px] leading-none font-medium tabular-nums ${
                     isNight ? 'text-[#9fb0c4]' : 'text-[#6d747d]'
                   }`}
                 >
@@ -1404,7 +1404,7 @@ export default function App() {
                   strokeWidth={2}
                   aria-hidden="true"
                 />
-                <span className="text-[11.5px] leading-none font-semibold tabular-nums">
+                <span className="font-mono text-[11.5px] leading-none font-semibold tabular-nums">
                   Lv {hud.townLevel}
                 </span>
                 <div
@@ -1447,7 +1447,7 @@ export default function App() {
                 }}
                 aria-expanded={townModalOpen}
                 title={`Town Needs & Summary — ${hud.population} / ${hud.townSim.housingCap} residents · ${hud.townSim.happiness}% Happy · +${hud.townSim.rentPerMin.toFixed(1)} Cr/m`}
-                className={`flex items-center gap-1.5 rounded-lg px-1.5 py-0.5 text-[11.5px] leading-none font-semibold tabular-nums transition-colors ${iconBtnHover}`}
+                className={`flex items-center gap-1.5 rounded-lg px-1.5 py-0.5 font-mono text-[11.5px] leading-none font-semibold tabular-nums transition-colors ${iconBtnHover}`}
               >
                 <span
                   className={`h-2 w-2 shrink-0 rounded-full ${
@@ -1470,7 +1470,7 @@ export default function App() {
               </button>
               <span className={`h-3.5 w-px ${dividerClass}`} aria-hidden="true" />
               <div
-                className={`flex items-center gap-1 text-[11.5px] leading-none font-medium tabular-nums ${
+                className={`flex items-center gap-1 font-mono text-[11.5px] leading-none font-medium tabular-nums ${
                   isNight ? 'text-[#b8d4d2]' : 'text-[#4d7577]'
                 }`}
                 title="Outer islands discovered"
@@ -2539,7 +2539,7 @@ export default function App() {
             aria-label="Building palette"
           >
             {/* Slim category switcher + active block color dots (applies across all tabs) */}
-            <div className="flex w-full items-center justify-center gap-2">
+            <div className="flex w-full flex-wrap items-center justify-center gap-2">
               <div className="flex items-center gap-1">
                 {CATEGORY_TABS.map((tab) => {
                   const selected = dockCategory === tab.id;
@@ -2634,7 +2634,7 @@ export default function App() {
               const isOvergrownHere = islTrees.overgrown;
               return (
                 <div
-                  className={`flex items-center gap-2 rounded-lg px-2 py-0.5 text-[10px] leading-none font-medium tabular-nums ${
+                  className={`flex items-center gap-2 rounded-lg px-2 py-0.5 font-mono text-[10px] leading-none font-medium tabular-nums ${
                     isNight ? 'bg-[#1e2738] text-[#cbd5e1]' : 'bg-[#f2e9da] text-[#615243]'
                   }`}
                 >
@@ -2719,7 +2719,7 @@ export default function App() {
               );
             })()}
 
-            <div className="flex items-center gap-1.5 overflow-x-auto">
+            <div className="flex w-full min-w-0 max-w-full items-center gap-1.5 overflow-x-auto">
               {dockCategory === 'blocks' &&
                 BLOCK_OPTIONS.map((option) => {
                   const isActive = activeTool === option.id;
@@ -3782,7 +3782,7 @@ export default function App() {
                 <span className={isNight ? 'text-[#aeb8ca]' : 'text-[#6e5f4f]'}>
                   Your Credits
                 </span>
-                <span className="flex items-center gap-1 font-semibold tabular-nums">
+                <span className="flex items-center gap-1 font-mono font-semibold tabular-nums">
                   <Coins
                     className={`h-3.5 w-3.5 ${isNight ? 'text-[#ffd27d]' : 'text-[#c48d2c]'}`}
                     strokeWidth={2}
@@ -3869,7 +3869,7 @@ export default function App() {
 
                       <div className="flex items-center justify-between pt-0.5">
                         <div className="flex flex-col">
-                          <span className="flex items-center gap-1 text-[11.5px] font-semibold tabular-nums">
+                          <span className="flex items-center gap-1 font-mono text-[11.5px] font-bold tabular-nums">
                             <Coins
                               className={`h-3.5 w-3.5 ${
                                 isNight ? 'text-[#ffd27d]' : 'text-[#c48d2c]'
@@ -3879,7 +3879,7 @@ export default function App() {
                             {formatCredits(item.price)}
                           </span>
                           <span
-                            className={`mt-0.5 text-[9.5px] leading-none tabular-nums ${
+                            className={`mt-0.5 font-mono text-[9.5px] leading-none tabular-nums ${
                               isNight ? 'text-[#9aa8c0]' : 'text-[#7e6f5f]'
                             }`}
                           >
@@ -4093,10 +4093,10 @@ export default function App() {
                           Residents
                         </div>
                         <div className="mt-1 flex items-baseline gap-1.5">
-                          <span className="text-[18px] leading-none font-bold tabular-nums">
+                          <span className="font-mono text-[18px] leading-none font-semibold tabular-nums">
                             {sim.population}
                           </span>
-                          <span className={`text-[11px] tabular-nums ${isNight ? 'text-[#9aa7bd]' : 'text-[#877562]'}`}>
+                          <span className={`font-mono text-[11px] tabular-nums ${isNight ? 'text-[#9aa7bd]' : 'text-[#877562]'}`}>
                             / {sim.housingCap} cap
                           </span>
                         </div>
@@ -4110,7 +4110,7 @@ export default function App() {
                           Town Rent Income
                         </div>
                         <div className="mt-1 flex items-baseline gap-1.5">
-                          <span className="text-[18px] leading-none font-bold tabular-nums text-[#cf7a5d]">
+                          <span className="font-mono text-[18px] leading-none font-semibold tabular-nums text-[#cf7a5d]">
                             +{sim.rentPerMin.toFixed(1)}
                           </span>
                           <span className={`text-[11px] ${isNight ? 'text-[#9aa7bd]' : 'text-[#877562]'}`}>
@@ -4128,14 +4128,16 @@ export default function App() {
                         </div>
                         <div className="mt-1 flex items-baseline gap-1.5">
                           <span
-                            className={`text-[15px] leading-none font-bold tabular-nums ${
-                              sim.netFoodPerMin >= 0 ? 'text-[#4f9f6f]' : 'text-[#c95e4c]'
+                            className={`font-mono text-[15px] leading-none tabular-nums ${
+                              sim.netFoodPerMin >= 0
+                                ? 'font-semibold text-[#4f9f6f]'
+                                : 'font-bold text-[#c95e4c]'
                             }`}
                           >
                             {sim.netFoodPerMin >= 0 ? '+' : ''}
                             {sim.netFoodPerMin.toFixed(1)}/m
                           </span>
-                          <span className={`text-[10.5px] tabular-nums ${isNight ? 'text-[#9aa7bd]' : 'text-[#877562]'}`}>
+                          <span className={`font-mono text-[10.5px] tabular-nums ${isNight ? 'text-[#9aa7bd]' : 'text-[#877562]'}`}>
                             ({sim.foodPerMin.toFixed(1)} in)
                           </span>
                         </div>
@@ -4149,7 +4151,7 @@ export default function App() {
                           Peak Population
                         </div>
                         <div className="mt-1 flex items-baseline gap-1.5">
-                          <span className="text-[18px] leading-none font-bold tabular-nums">
+                          <span className="font-mono text-[18px] leading-none font-semibold tabular-nums">
                             {sim.peakPopulation}
                           </span>
                           <span className={`text-[10.5px] ${isNight ? 'text-[#9aa7bd]' : 'text-[#877562]'}`}>
@@ -5387,7 +5389,7 @@ export default function App() {
               >
                 <div className="mb-3 flex items-center justify-between">
                   <div>
-                    <h2 className="text-[16px] font-semibold tracking-tight">
+                    <h2 className="font-display text-[17px] leading-tight font-medium">
                       Save Slots — {isCreative ? 'Creative Build' : 'Island Life Sim'}
                     </h2>
                     <p
@@ -5475,7 +5477,7 @@ export default function App() {
                           </div>
                           {slotInfo.exists ? (
                             <p
-                              className={`mt-0.5 text-[11.5px] ${
+                              className={`mt-0.5 font-mono text-[11px] tabular-nums ${
                                 isNight ? 'text-[#aab6c9]' : 'text-[#6a6054]'
                               }`}
                             >

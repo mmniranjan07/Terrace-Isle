@@ -18,7 +18,20 @@ const _nightClockColor = new THREE.Color('#ffe8b5');
  */
 export class SpecialBuildingLibrary {
   private readonly geometries: THREE.BufferGeometry[] = [];
+  private readonly geoCache = new Map<string, THREE.BufferGeometry>();
   private readonly materials: THREE.Material[] = [];
+
+  private cachedGeo<T extends THREE.BufferGeometry>(
+    key: string,
+    create: () => T,
+  ): T {
+    const existing = this.geoCache.get(key);
+    if (existing) return existing as T;
+    const g = create();
+    this.geoCache.set(key, g);
+    this.geometries.push(g);
+    return g;
+  }
 
   // Color-keyed materials so every building reflects the block color it sits in/uses
   private readonly wallMats!: Record<BlockColorId, THREE.MeshStandardMaterial>;
@@ -383,24 +396,26 @@ export class SpecialBuildingLibrary {
     this.addBox(g, 0.16, 0.18, 0.035, 0.2, 0.48, -0.415, this.windowGlowMat, false);
 
     // Pitched triangular gable roof
-    const gableShape = new THREE.Shape();
-    gableShape.moveTo(-0.42, 0);
-    gableShape.lineTo(0.42, 0);
-    gableShape.lineTo(0, 0.4);
-    gableShape.closePath();
-    const gableGeo = new THREE.ExtrudeGeometry(gableShape, {
-      depth: 0.76,
-      bevelEnabled: false,
+    const gableGeo = this.cachedGeo('house:gable', () => {
+      const gableShape = new THREE.Shape();
+      gableShape.moveTo(-0.42, 0);
+      gableShape.lineTo(0.42, 0);
+      gableShape.lineTo(0, 0.4);
+      gableShape.closePath();
+      const geo = new THREE.ExtrudeGeometry(gableShape, {
+        depth: 0.76,
+        bevelEnabled: false,
+      });
+      geo.rotateY(Math.PI / 2);
+      geo.translate(-0.38, 0.78, -0.02);
+      return geo;
     });
-    gableGeo.rotateY(Math.PI / 2);
-    gableGeo.translate(-0.38, 0.78, -0.02);
     const gable = new THREE.Mesh(gableGeo, wall);
     gable.castShadow = true;
     gable.receiveShadow = true;
     g.add(gable);
-    this.geometries.push(gableGeo);
 
-    const slopeGeo = new THREE.BoxGeometry(0.94, 0.06, 0.62);
+    const slopeGeo = this.cachedGeo('house:slope', () => new THREE.BoxGeometry(0.94, 0.06, 0.62));
     const frontSlope = new THREE.Mesh(slopeGeo, roof);
     frontSlope.position.set(0, 0.96, 0.21);
     frontSlope.rotation.x = 0.74;
@@ -414,7 +429,6 @@ export class SpecialBuildingLibrary {
     backSlope.castShadow = true;
     backSlope.receiveShadow = true;
     g.add(backSlope);
-    this.geometries.push(slopeGeo);
 
     this.addBox(g, 0.96, 0.055, 0.08, 0, 1.18, -0.02, this.awningWhiteMat);
 
@@ -423,12 +437,11 @@ export class SpecialBuildingLibrary {
     this.addBox(g, 0.18, 0.04, 0.18, 0.24, 1.22, -0.2, roof);
 
     // Tiny porch shrub
-    const shrubGeo = new THREE.DodecahedronGeometry(0.08, 0);
+    const shrubGeo = this.cachedGeo('house:shrub', () => new THREE.DodecahedronGeometry(0.08, 0));
     const shrub = new THREE.Mesh(shrubGeo, this.shrubMat);
     shrub.position.set(-0.33, 0.18, 0.41);
     shrub.scale.set(1.1, 0.8, 0.9);
     g.add(shrub);
-    this.geometries.push(shrubGeo);
 
     return g;
   }
@@ -481,18 +494,16 @@ export class SpecialBuildingLibrary {
     this.addBox(g, 0.54, 0.04, 0.46, -0.12, roofY + 0.05, -0.05, this.awningWhiteMat, false);
 
     // Tiny terracotta rooftop umbrella
-    const poleGeo = new THREE.CylinderGeometry(0.012, 0.012, 0.24, 5);
+    const poleGeo = this.cachedGeo('hotel:pole', () => new THREE.CylinderGeometry(0.012, 0.012, 0.24, 5));
     const pole = new THREE.Mesh(poleGeo, this.barkMat);
     pole.position.set(0.24, roofY + 0.18, -0.08);
     g.add(pole);
-    this.geometries.push(poleGeo);
 
-    const umbGeo = new THREE.ConeGeometry(0.14, 0.07, 6);
+    const umbGeo = this.cachedGeo('hotel:umb', () => new THREE.ConeGeometry(0.14, 0.07, 6));
     const umb = new THREE.Mesh(umbGeo, accent);
     umb.position.set(0.24, roofY + 0.3, -0.08);
     umb.castShadow = true;
     g.add(umb);
-    this.geometries.push(umbGeo);
 
     return g;
   }
@@ -542,18 +553,16 @@ export class SpecialBuildingLibrary {
 
     // Mechanical crown + spire + beacon tip
     this.addBox(g, 0.34, 0.14, 0.34, 0, 2.4, 0, accent);
-    const spireGeo = new THREE.CylinderGeometry(0.015, 0.036, 0.48, 6);
+    const spireGeo = this.cachedGeo('sky:spire', () => new THREE.CylinderGeometry(0.015, 0.036, 0.48, 6));
     const spire = new THREE.Mesh(spireGeo, this.creamMat);
     spire.position.y = 2.68;
     spire.castShadow = true;
     g.add(spire);
-    this.geometries.push(spireGeo);
 
-    const tipGeo = new THREE.SphereGeometry(0.042, 8, 8);
+    const tipGeo = this.cachedGeo('sky:tip', () => new THREE.SphereGeometry(0.042, 8, 8));
     const tip = new THREE.Mesh(tipGeo, this.beaconGlowMat);
     tip.position.y = 2.94;
     g.add(tip);
-    this.geometries.push(tipGeo);
 
     return g;
   }
@@ -580,8 +589,7 @@ export class SpecialBuildingLibrary {
     }
 
     // 4 classical front portico columns
-    const colGeo = new THREE.CylinderGeometry(0.036, 0.042, 0.58, 8);
-    this.geometries.push(colGeo);
+    const colGeo = this.cachedGeo('hall:col', () => new THREE.CylinderGeometry(0.036, 0.042, 0.58, 8));
     for (const cx of [-0.36, -0.14, 0.14, 0.36]) {
       const col = new THREE.Mesh(colGeo, this.awningWhiteMat);
       col.position.set(cx, 0.51, 0.3);
@@ -594,7 +602,7 @@ export class SpecialBuildingLibrary {
     this.addBox(g, 0.98, 0.08, 0.86, 0, 0.86, -0.04, this.stoneMat);
 
     // Pitched roof over hall
-    const slopeGeo = new THREE.BoxGeometry(1.02, 0.06, 0.5);
+    const slopeGeo = this.cachedGeo('hall:slope', () => new THREE.BoxGeometry(1.02, 0.06, 0.5));
     const frontSlope = new THREE.Mesh(slopeGeo, roof);
     frontSlope.position.set(0, 1.0, 0.1);
     frontSlope.rotation.x = 0.52;
@@ -606,15 +614,13 @@ export class SpecialBuildingLibrary {
     backSlope.rotation.x = -0.52;
     backSlope.castShadow = true;
     g.add(backSlope);
-    this.geometries.push(slopeGeo);
 
     // Central clock tower
     this.addBox(g, 0.34, 0.72, 0.34, 0, 1.24, -0.08, wall);
     this.addBox(g, 0.4, 0.06, 0.4, 0, 1.6, -0.08, this.stoneMat);
 
     // Glowing clock faces on all 4 sides
-    const dialGeo = new THREE.CylinderGeometry(0.095, 0.095, 0.025, 14);
-    this.geometries.push(dialGeo);
+    const dialGeo = this.cachedGeo('hall:dial', () => new THREE.CylinderGeometry(0.095, 0.095, 0.025, 14));
     const faces: Array<[number, number, number, number, number]> = [
       [0, 1.4, 0.09, Math.PI / 2, 0],
       [0, 1.4, -0.25, Math.PI / 2, 0],
@@ -629,13 +635,15 @@ export class SpecialBuildingLibrary {
     }
 
     // Pyramid slate belfry cap + gold finial
-    const roofGeo = new THREE.ConeGeometry(0.28, 0.28, 4);
-    roofGeo.rotateY(Math.PI / 4);
+    const roofGeo = this.cachedGeo('hall:roof', () => {
+      const geo = new THREE.ConeGeometry(0.28, 0.28, 4);
+      geo.rotateY(Math.PI / 4);
+      return geo;
+    });
     const spire = new THREE.Mesh(roofGeo, this.slateMat);
     spire.position.set(0, 1.76, -0.08);
     spire.castShadow = true;
     g.add(spire);
-    this.geometries.push(roofGeo);
 
     return g;
   }
@@ -677,24 +685,21 @@ export class SpecialBuildingLibrary {
     g.add(awningGroup);
 
     // Outdoor café table + tiny cream umbrella on front-left patio
-    const tblGeo = new THREE.CylinderGeometry(0.11, 0.11, 0.025, 10);
+    const tblGeo = this.cachedGeo('cafe:tbl', () => new THREE.CylinderGeometry(0.11, 0.11, 0.025, 10));
     const tbl = new THREE.Mesh(tblGeo, this.awningWhiteMat);
     tbl.position.set(-0.22, 0.22, 0.34);
     g.add(tbl);
-    this.geometries.push(tblGeo);
 
-    const poleGeo = new THREE.CylinderGeometry(0.012, 0.014, 0.36, 5);
+    const poleGeo = this.cachedGeo('cafe:pole', () => new THREE.CylinderGeometry(0.012, 0.014, 0.36, 5));
     const pole = new THREE.Mesh(poleGeo, this.barkMat);
     pole.position.set(-0.22, 0.28, 0.34);
     g.add(pole);
-    this.geometries.push(poleGeo);
 
-    const umbGeo = new THREE.ConeGeometry(0.16, 0.09, 6);
+    const umbGeo = this.cachedGeo('cafe:umb', () => new THREE.ConeGeometry(0.16, 0.09, 6));
     const umb = new THREE.Mesh(umbGeo, this.awningWhiteMat);
     umb.position.set(-0.22, 0.48, 0.34);
     umb.castShadow = true;
     g.add(umb);
-    this.geometries.push(umbGeo);
 
     return g;
   }
@@ -708,36 +713,36 @@ export class SpecialBuildingLibrary {
     this.addBox(g, 0.88, 0.12, 0.88, 0, 0.06, 0, this.stoneMat);
 
     // Tapered stone tower
-    const towerGeo = new THREE.CylinderGeometry(0.24, 0.36, 1.18, 8);
+    const towerGeo = this.cachedGeo('wind:tower', () => new THREE.CylinderGeometry(0.24, 0.36, 1.18, 8));
     const tower = new THREE.Mesh(towerGeo, wall);
     tower.position.y = 0.71;
     tower.castShadow = true;
     tower.receiveShadow = true;
     g.add(tower);
-    this.geometries.push(towerGeo);
 
     // Base door & tiny upper glowing window
     this.addBox(g, 0.16, 0.24, 0.06, 0, 0.24, 0.31, this.barkMat);
     this.addBox(g, 0.1, 0.14, 0.04, 0, 0.86, 0.28, this.windowGlowMat, false);
 
     // Dome cap
-    const capGeo = new THREE.ConeGeometry(0.3, 0.32, 8);
+    const capGeo = this.cachedGeo('wind:cap', () => new THREE.ConeGeometry(0.3, 0.32, 8));
     const cap = new THREE.Mesh(capGeo, capMat);
     cap.position.y = 1.44;
     cap.castShadow = true;
     g.add(cap);
-    this.geometries.push(capGeo);
 
     // Spinning sail hub attached on +Z front face
     const hub = new THREE.Group();
     hub.position.set(0, 1.18, 0.31);
     hub.userData.spinSpeed = 0.78;
 
-    const pinGeo = new THREE.CylinderGeometry(0.055, 0.055, 0.09, 8);
-    pinGeo.rotateX(Math.PI / 2);
+    const pinGeo = this.cachedGeo('wind:pin', () => {
+      const geo = new THREE.CylinderGeometry(0.055, 0.055, 0.09, 8);
+      geo.rotateX(Math.PI / 2);
+      return geo;
+    });
     const pin = new THREE.Mesh(pinGeo, this.barkMat);
     hub.add(pin);
-    this.geometries.push(pinGeo);
 
     for (let i = 0; i < 4; i++) {
       const arm = new THREE.Group();
@@ -766,47 +771,43 @@ export class SpecialBuildingLibrary {
       { rTop: 0.24, rBot: 0.28, h: 0.38, y: 1.09, mat: this.creamMat },
       { rTop: 0.2, rBot: 0.24, h: 0.36, y: 1.46, mat: stripe },
     ];
-    for (const t of tiers) {
-      const geo = new THREE.CylinderGeometry(t.rTop, t.rBot, t.h, 10);
+    for (let ti = 0; ti < tiers.length; ti++) {
+      const t = tiers[ti];
+      const geo = this.cachedGeo(`lh:tier:${ti}`, () => new THREE.CylinderGeometry(t.rTop, t.rBot, t.h, 10));
       const m = new THREE.Mesh(geo, t.mat);
       m.position.y = t.y;
       m.castShadow = true;
       m.receiveShadow = true;
       g.add(m);
-      this.geometries.push(geo);
     }
 
     this.addBox(g, 0.15, 0.26, 0.06, 0, 0.27, 0.32, this.barkMat);
     this.addBox(g, 0.09, 0.12, 0.04, 0, 1.06, 0.25, this.windowGlowMat, false);
 
     // Observation deck gallery & railing
-    const deckGeo = new THREE.CylinderGeometry(0.29, 0.22, 0.08, 10);
+    const deckGeo = this.cachedGeo('lh:deck', () => new THREE.CylinderGeometry(0.29, 0.22, 0.08, 10));
     const deck = new THREE.Mesh(deckGeo, this.ironMat);
     deck.position.y = 1.68;
     deck.castShadow = true;
     g.add(deck);
-    this.geometries.push(deckGeo);
 
     // Warm glowing lantern chamber
-    const lampGeo = new THREE.CylinderGeometry(0.16, 0.16, 0.26, 8);
+    const lampGeo = this.cachedGeo('lh:lamp', () => new THREE.CylinderGeometry(0.16, 0.16, 0.26, 8));
     const lamp = new THREE.Mesh(lampGeo, this.beaconGlowMat);
     lamp.position.y = 1.85;
     g.add(lamp);
-    this.geometries.push(lampGeo);
 
     // Cupola dome cap + finial
-    const roofGeo = new THREE.ConeGeometry(0.22, 0.26, 10);
+    const roofGeo = this.cachedGeo('lh:roof', () => new THREE.ConeGeometry(0.22, 0.26, 10));
     const roof = new THREE.Mesh(roofGeo, this.accentMats[color]);
     roof.position.y = 2.11;
     roof.castShadow = true;
     g.add(roof);
-    this.geometries.push(roofGeo);
 
-    const finialGeo = new THREE.SphereGeometry(0.036, 8, 8);
+    const finialGeo = this.cachedGeo('lh:finial', () => new THREE.SphereGeometry(0.036, 8, 8));
     const finial = new THREE.Mesh(finialGeo, this.goldMat);
     finial.position.y = 2.27;
     g.add(finial);
-    this.geometries.push(finialGeo);
 
     return g;
   }
@@ -821,8 +822,7 @@ export class SpecialBuildingLibrary {
     this.addBox(g, 0.96, 0.1, 0.96, 0, 0.05, 0, this.stoneMat);
 
     // Tiny corner park shrubs framing the legs
-    const shrubGeo = new THREE.DodecahedronGeometry(0.085, 0);
-    this.geometries.push(shrubGeo);
+    const shrubGeo = this.cachedGeo('eiffel:shrub', () => new THREE.DodecahedronGeometry(0.085, 0));
     for (const sx of [-1, 1]) {
       for (const sz of [-1, 1]) {
         const s = new THREE.Mesh(shrubGeo, this.shrubMat);
@@ -870,8 +870,7 @@ export class SpecialBuildingLibrary {
     }
 
     // Iconic semicircular base arches between legs on all 4 sides
-    const archGeo = new THREE.TorusGeometry(0.24, 0.036, 6, 12, Math.PI);
-    this.geometries.push(archGeo);
+    const archGeo = this.cachedGeo('eiffel:arch', () => new THREE.TorusGeometry(0.24, 0.036, 6, 12, Math.PI));
     const archPositions: Array<[number, number, number]> = [
       [0, 0.34, 0],
       [0, 0.34, Math.PI / 2],
@@ -895,18 +894,16 @@ export class SpecialBuildingLibrary {
 
     // Top observation gallery & beacon antenna
     this.addBox(g, 0.16, 0.09, 0.16, 0, 2.18, 0, ironTrim);
-    const spireGeo = new THREE.ConeGeometry(0.055, 0.26, 6);
+    const spireGeo = this.cachedGeo('eiffel:spire', () => new THREE.ConeGeometry(0.055, 0.26, 6));
     const spire = new THREE.Mesh(spireGeo, iron);
     spire.position.y = 2.34;
     spire.castShadow = true;
     g.add(spire);
-    this.geometries.push(spireGeo);
 
-    const tipGeo = new THREE.SphereGeometry(0.048, 8, 8);
+    const tipGeo = this.cachedGeo('eiffel:tip', () => new THREE.SphereGeometry(0.048, 8, 8));
     const tip = new THREE.Mesh(tipGeo, this.beaconGlowMat);
     tip.position.y = 2.5;
     g.add(tip);
-    this.geometries.push(tipGeo);
 
     return g;
   }
@@ -946,12 +943,11 @@ export class SpecialBuildingLibrary {
     }
 
     // High cylindrical drum under central onion dome
-    const drumGeo = new THREE.CylinderGeometry(0.23, 0.24, 0.18, 16);
+    const drumGeo = this.cachedGeo('taj:drum', () => new THREE.CylinderGeometry(0.23, 0.24, 0.18, 16));
     const drum = new THREE.Mesh(drumGeo, body);
     drum.position.y = bodyBaseY + 0.66;
     drum.castShadow = true;
     g.add(drum);
-    this.geometries.push(drumGeo);
 
     // Sculpted central onion dome
     const mainDome = new THREE.Mesh(this.onionDomeGeo, this.tajDomeMat);
@@ -961,11 +957,10 @@ export class SpecialBuildingLibrary {
     g.add(mainDome);
 
     // Brass-gold lotus spire finial
-    const finialGeo = new THREE.CylinderGeometry(0.008, 0.022, 0.2, 6);
+    const finialGeo = this.cachedGeo('taj:finial', () => new THREE.CylinderGeometry(0.008, 0.022, 0.2, 6));
     const finial = new THREE.Mesh(finialGeo, this.goldMat);
     finial.position.y = bodyBaseY + 1.4;
     g.add(finial);
-    this.geometries.push(finialGeo);
 
     // 4 petite corner chhatri cupolas on the main roof
     for (const cx of [-0.21, 0.21]) {
@@ -978,10 +973,9 @@ export class SpecialBuildingLibrary {
     }
 
     // 4 graceful tapering corner minarets with balcony rings & gold tips
-    const minaretGeo = new THREE.CylinderGeometry(0.032, 0.052, 0.78, 8);
-    const ringGeo = new THREE.CylinderGeometry(0.056, 0.056, 0.028, 8);
-    const miniTipGeo = new THREE.SphereGeometry(0.02, 6, 6);
-    this.geometries.push(minaretGeo, ringGeo, miniTipGeo);
+    const minaretGeo = this.cachedGeo('taj:minaret', () => new THREE.CylinderGeometry(0.032, 0.052, 0.78, 8));
+    const ringGeo = this.cachedGeo('taj:ring', () => new THREE.CylinderGeometry(0.056, 0.056, 0.028, 8));
+    const miniTipGeo = this.cachedGeo('taj:miniTip', () => new THREE.SphereGeometry(0.02, 6, 6));
 
     for (const mx of [-0.39, 0.39]) {
       for (const mz of [-0.39, 0.39]) {
@@ -1022,8 +1016,7 @@ export class SpecialBuildingLibrary {
     this.addBox(g, 0.86, 0.12, 0.86, 0, 0.06, 0, this.stoneMat);
 
     // 4 slightly splayed timber/steel support legs + cross braces
-    const legGeo = new THREE.CylinderGeometry(0.036, 0.048, 0.94, 6);
-    this.geometries.push(legGeo);
+    const legGeo = this.cachedGeo('wt:leg', () => new THREE.CylinderGeometry(0.036, 0.048, 0.94, 6));
     const legCoords: Array<[number, number]> = [
       [-0.24, -0.24],
       [0.24, -0.24],
@@ -1045,33 +1038,29 @@ export class SpecialBuildingLibrary {
     this.addBox(g, 0.04, 0.04, 0.52, -0.24, 0.52, 0, this.ironMat);
 
     // Central riser water pipe & small brass valve box
-    const pipeGeo = new THREE.CylinderGeometry(0.065, 0.075, 0.98, 8);
+    const pipeGeo = this.cachedGeo('wt:pipe', () => new THREE.CylinderGeometry(0.065, 0.075, 0.98, 8));
     const pipe = new THREE.Mesh(pipeGeo, this.stoneDarkMat);
     pipe.position.set(0, 0.56, 0);
     pipe.castShadow = true;
     g.add(pipe);
-    this.geometries.push(pipeGeo);
     this.addBox(g, 0.22, 0.2, 0.2, 0.08, 0.22, 0.12, this.awningWhiteMat);
 
     // Timber walkway deck under tank
-    const deckGeo = new THREE.CylinderGeometry(0.4, 0.4, 0.06, 10);
+    const deckGeo = this.cachedGeo('wt:deck', () => new THREE.CylinderGeometry(0.4, 0.4, 0.06, 10));
     const deck = new THREE.Mesh(deckGeo, this.barkMat);
     deck.position.y = 1.02;
     deck.castShadow = true;
     g.add(deck);
-    this.geometries.push(deckGeo);
 
     // Rounded painted water tank cylinder + hoop bands
-    const tankGeo = new THREE.CylinderGeometry(0.32, 0.33, 0.56, 12);
+    const tankGeo = this.cachedGeo('wt:tank', () => new THREE.CylinderGeometry(0.32, 0.33, 0.56, 12));
     const tank = new THREE.Mesh(tankGeo, this.waterTankMat);
     tank.position.y = 1.33;
     tank.castShadow = true;
     tank.receiveShadow = true;
     g.add(tank);
-    this.geometries.push(tankGeo);
 
-    const bandGeo = new THREE.CylinderGeometry(0.338, 0.338, 0.035, 12);
-    this.geometries.push(bandGeo);
+    const bandGeo = this.cachedGeo('wt:band', () => new THREE.CylinderGeometry(0.338, 0.338, 0.035, 12));
     for (const by of [1.18, 1.33, 1.48]) {
       const band = new THREE.Mesh(bandGeo, this.ironMat);
       band.position.y = by;
@@ -1079,18 +1068,16 @@ export class SpecialBuildingLibrary {
     }
 
     // Conical cap + finial
-    const roofGeo = new THREE.ConeGeometry(0.38, 0.28, 12);
+    const roofGeo = this.cachedGeo('wt:roof', () => new THREE.ConeGeometry(0.38, 0.28, 12));
     const roof = new THREE.Mesh(roofGeo, tankAccent);
     roof.position.y = 1.75;
     roof.castShadow = true;
     g.add(roof);
-    this.geometries.push(roofGeo);
 
-    const tipGeo = new THREE.SphereGeometry(0.035, 6, 6);
+    const tipGeo = this.cachedGeo('wt:tip', () => new THREE.SphereGeometry(0.035, 6, 6));
     const tip = new THREE.Mesh(tipGeo, this.goldMat);
     tip.position.y = 1.9;
     g.add(tip);
-    this.geometries.push(tipGeo);
 
     // Tiny access ladder up the front side
     this.addBox(g, 0.025, 1.15, 0.025, -0.06, 0.72, 0.34, this.ironMat, false);
@@ -1146,8 +1133,7 @@ export class SpecialBuildingLibrary {
 
     // 3 plowed dark soil ridges
     const rowXs = [-0.26, 0, 0.26];
-    const tuftGeo = new THREE.ConeGeometry(0.065, 0.18, 5);
-    this.geometries.push(tuftGeo);
+    const tuftGeo = this.cachedGeo('crop:tuft', () => new THREE.ConeGeometry(0.065, 0.18, 5));
 
     for (let ri = 0; ri < rowXs.length; ri++) {
       const rx = rowXs[ri];
@@ -1300,8 +1286,7 @@ export class SpecialBuildingLibrary {
     this.addBox(g, 0.035, 0.22, 0.18, -0.455, 0.48, -0.02, this.windowGlowMat, false);
 
     // Low-poly pitched roof slab
-    const roofGeo = new THREE.BoxGeometry(0.96, 0.08, 0.48);
-    this.geometries.push(roofGeo);
+    const roofGeo = this.cachedGeo('school:roof', () => new THREE.BoxGeometry(0.96, 0.08, 0.48));
     const frontRoof = new THREE.Mesh(roofGeo, roof);
     frontRoof.position.set(0, 0.91, 0.16);
     frontRoof.rotation.x = 0.45;
@@ -1316,26 +1301,29 @@ export class SpecialBuildingLibrary {
 
     // Bell tower cupola + miniature clock + brass bell finial
     this.addBox(g, 0.26, 0.28, 0.26, 0, 1.12, -0.02, this.awningWhiteMat);
-    const clockGeo = new THREE.CylinderGeometry(0.065, 0.065, 0.025, 10);
-    clockGeo.rotateX(Math.PI / 2);
+    const clockGeo = this.cachedGeo('school:clock', () => {
+      const geo = new THREE.CylinderGeometry(0.065, 0.065, 0.025, 10);
+      geo.rotateX(Math.PI / 2);
+      return geo;
+    });
     const clock = new THREE.Mesh(clockGeo, this.clockFaceMat);
     clock.position.set(0, 1.12, 0.115);
     g.add(clock);
-    this.geometries.push(clockGeo);
 
-    const capGeo = new THREE.ConeGeometry(0.21, 0.24, 4);
-    capGeo.rotateY(Math.PI / 4);
+    const capGeo = this.cachedGeo('school:cap', () => {
+      const geo = new THREE.ConeGeometry(0.21, 0.24, 4);
+      geo.rotateY(Math.PI / 4);
+      return geo;
+    });
     const cap = new THREE.Mesh(capGeo, roof);
     cap.position.set(0, 1.36, -0.02);
     cap.castShadow = true;
     g.add(cap);
-    this.geometries.push(capGeo);
 
-    const bellTipGeo = new THREE.SphereGeometry(0.032, 6, 6);
+    const bellTipGeo = this.cachedGeo('school:bellTip', () => new THREE.SphereGeometry(0.032, 6, 6));
     const bellTip = new THREE.Mesh(bellTipGeo, this.goldMat);
     bellTip.position.set(0, 1.49, -0.02);
     g.add(bellTip);
-    this.geometries.push(bellTipGeo);
 
     return g;
   }

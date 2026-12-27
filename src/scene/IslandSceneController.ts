@@ -459,6 +459,7 @@ export class IslandSceneController {
   private weather: WeatherController;
   private townsfolk: TownsfolkSystem;
   private lastTownsfolkKey = '';
+  private worldRevision = 0;
   private lastRainIntensity = 0;
   private onShipyardClick: (() => void) | null = null;
   private onSalvageEvent: ((ev: SalvageEvent) => void) | null = null;
@@ -1233,14 +1234,18 @@ export class IslandSceneController {
 
   private syncTownsfolkIfNeeded(): void {
     const expCount = Object.keys(this.state.expansions ?? {}).length;
-    const key = `${this.mode}|${this.population}|${Object.keys(this.state.cells).length}|${this.state.bridges.length}|${expCount}|${this.discovered.size}`;
+    const key = `${this.mode}|${this.population}|${this.worldRevision}|${Object.keys(this.state.cells).length}|${this.state.bridges.length}|${expCount}|${this.discovered.size}`;
     if (key === this.lastTownsfolkKey) return;
     this.lastTownsfolkKey = key;
+    const isCreative = this.mode === 'creative';
     this.townsfolk.syncWorld(
       this.state,
       this.discovered,
       this.population,
-      this.mode === 'creative',
+      isCreative,
+      isCreative
+        ? undefined
+        : (col, row) => this.shipyard.isBlockedCell(col, row),
     );
   }
 
@@ -1412,6 +1417,7 @@ export class IslandSceneController {
   }
 
   public buildShip(id: ShipId): boolean {
+    if (this.mode === 'creative') return false;
     if (this.shipyardStage < 2 || this.ownedShips.has(id)) return false;
     const def = getShipDef(id);
     if (
@@ -1452,6 +1458,7 @@ export class IslandSceneController {
   }
 
   public selectShip(id: ShipId): void {
+    if (this.mode === 'creative') return;
     if (!this.ownedShips.has(id)) return;
     if (this.activeShip === id) return;
     this.activeShip = id;
@@ -1986,7 +1993,14 @@ export class IslandSceneController {
   public previewPreset(preset: PresetId): void {
     if (this.sailMode) {
       this.sailMode = false;
+      this.sailArea = 'main';
+      this.applyAreaSceneVisibility('main');
       this.shipController.clearTarget();
+      this.shipController.clearWake();
+      if (this.activeShip) {
+        const pose = this.shipyard.getLaunchPose(_launchPos);
+        this.shipController.dockAt(pose.x, pose.z, pose.yaw);
+      }
       this.syncHarborTraffic();
     }
     while (this.showcaseRoot.children.length > 0) {
@@ -2037,6 +2051,13 @@ export class IslandSceneController {
 
     this.showcasePreset = preset;
     this.buildingsRoot.visible = false;
+    this.expansionsRoot.visible = false;
+    this.bridgesRoot.visible = false;
+    this.townsfolk.setVisible(false);
+    this.chestManager.group.visible = false;
+    this.resourceNodes.group.visible = false;
+    this.shipyard.group.visible = false;
+    if (this.settlerFerryGroup) this.settlerFerryGroup.visible = false;
     this.showcaseRoot.visible = true;
     this.currentPick = null;
     this.hoverPreview.setTarget(null);
@@ -2053,8 +2074,15 @@ export class IslandSceneController {
     while (this.showcaseRoot.children.length > 0) {
       this.showcaseRoot.remove(this.showcaseRoot.children[0]);
     }
+    const isCreative = this.mode === 'creative';
     this.showcaseRoot.visible = false;
     this.buildingsRoot.visible = true;
+    this.expansionsRoot.visible = true;
+    this.bridgesRoot.visible = true;
+    this.townsfolk.setVisible(true);
+    this.chestManager.group.visible = !isCreative;
+    this.resourceNodes.group.visible = !isCreative;
+    this.shipyard.group.visible = !isCreative;
     this.showcasePreset = null;
     this.needsHoverRaycast = this.pointerInside;
     this.audio.playSoftTick(false);
@@ -2412,6 +2440,7 @@ export class IslandSceneController {
     }
     this.refreshSwayTargets();
     this.rebuildProxyMeshes();
+    this.worldRevision++;
   }
 
   private rebuildColumnWithNeighbors(
@@ -2435,6 +2464,7 @@ export class IslandSceneController {
     }
     this.refreshSwayTargets();
     this.rebuildProxyMeshes();
+    this.worldRevision++;
   }
 
   private rebuildColumn(col: number, row: number, animateLevel = -1): void {
@@ -2549,6 +2579,7 @@ export class IslandSceneController {
       this.rebuildSingleBridge(col, row, bridgeSet, false);
     }
     this.rebuildBridgeProxies();
+    this.worldRevision++;
   }
 
   private rebuildBridgeWithNeighbors(
@@ -2572,6 +2603,7 @@ export class IslandSceneController {
       }
     }
     this.rebuildBridgeProxies();
+    this.worldRevision++;
   }
 
   private rebuildSingleBridge(
@@ -2841,6 +2873,7 @@ export class IslandSceneController {
   }
 
   private rebuildAllExpansions(): void {
+    this.worldRevision++;
     while (this.expansionsRoot.children.length > 0) {
       this.expansionsRoot.remove(this.expansionsRoot.children[0]);
     }
@@ -2987,8 +3020,6 @@ export class IslandSceneController {
     const floorHex = getIslandFloorHex(isl.theme, isCreative);
     this.spawnDustBurst(centerCol, centerRow, GRID.tileTopY + 0.08, floorHex, 14, true);
     this.audio.playBridgePlace();
-    this.lastTownsfolkKey = '';
-    this.syncTownsfolkIfNeeded();
     this.persist();
     this.needsHoverRaycast = this.pointerInside;
     this.emitHud();
@@ -4827,10 +4858,13 @@ export class IslandSceneController {
       this.expansionsRoot,
       this.buildingsRoot,
       this.bridgesRoot,
+      this.showcaseRoot,
       this.chestManager.group,
       this.resourceNodes.group,
       this.shipyard.group,
       this.oceanPois.group,
+      this.harborTraffic.group,
+      this.harborTraffic.wakeGroup,
       this.shipController.group,
       this.shipController.wakeGroup,
       this.shipController.waypointMesh,
